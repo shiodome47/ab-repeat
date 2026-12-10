@@ -1,6 +1,6 @@
 {
   "name": "@shiodome47/ab-repeat",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "動画の区間（A〜B）をくり返し再生する React の部品。<video> と YouTube のループ・A・B の操作の列・くり返しの回数。",
   "keywords": [
     "react",

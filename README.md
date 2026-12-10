@@ -18,6 +18,8 @@
   （シークで B を越えたとき・別の区間に切り替えた直後は呼ばない）
 - **A・B の計算**（画面に頼らない）: `toggleA`・`toggleB`・`adjustA`・`adjustB`・`setRange`。
   B は必ず A より 0.1 秒以上後ろ。0 より前・動画の終わりより後ろへは行かない
+- **A・B はどちらから置いてもよい**（0.2.0 から）: 先に B（終わり）を置いて、少し戻ってから A（始まり）を置ける。
+  くり返しは A・B の両方がそろってから始まる。B より後ろで A を押したときは、B を外して A だけにする（逆向きの区間は作らない）
 - 明るい・暗い表示、動画の上（黒い帯の上）に置く表示
 - 文言は日本語が既定。英語（`EN_LABELS`）や、自分の言葉に差し替えられる
 
@@ -116,7 +118,7 @@ const id = setInterval(() => {
 | `useVideoABLoop(videoRef, range, { onLoop })` | `<video>` のループ（React） |
 | `attachVideoABLoop(video, { getRange, onLoop })` | 同じもの（React なし）。`refresh()`・`detach()` を返す |
 | `createPolledABLoop({ seek, onLoop, retryMs })` | 位置を読みに行くプレイヤーのループ。`check(t, range)`・`reset()` を返す |
-| `toggleA`・`toggleB`・`adjustA`・`adjustB`・`setA`・`setRange` | 次の A・B を返す（変わらないときは、渡したものをそのまま返す） |
+| `toggleA`・`toggleB`・`adjustA`・`adjustB`・`setA`・`setRange` | 次の A・B を返す（変わらないときは、渡したものをそのまま返す）。`toggleB` は A が無くても B を置く（0.2.0 から） |
 | `isLooping(range)` | A・B の両方があるか |
 | `isPlayedThrough(before, a, b)` | ふつうに再生して B に届いたか（くり返しと数えるか） |
 | `formatTime(seconds)` | 「分:秒」（例: `83` → `1:23`） |
@@ -133,6 +135,12 @@ const id = setInterval(() => {
   --ab-a-bg: #dbeafe;
 }
 ```
+
+## 変更の記録
+
+- 0.2.0: B を先に置けるようにした（A も B も無いときに B ボタンが押せる。`toggleB` は A が無ければ B だけを置く）。
+  A・B が無いときの説明を「A・B（どちらが先でも）でリピート区間を設定」にした。文言の `needA` は使わなくなった（型には残す）
+- 0.1.0: はじめての公開
 
 ## 使っているアプリ
 
@@ -170,6 +178,7 @@ import '@shiodome47/ab-repeat/style.css'
 - `useVideoABLoop(videoRef, range, { onLoop })`: jumps back to A when a `<video>` reaches B. Checks every animation frame while playing, so it doesn't overshoot B.
 - `createPolledABLoop({ seek, onLoop })`: for players you poll (e.g. the YouTube IFrame API). Call `check(currentTime, range)` from your own interval.
 - `onLoop` fires only when playback actually reaches B (not when seeking past it), so you can count repetitions.
+- Since 0.2.0, A and B can be set in either order (set B first, rewind, then set A). Looping starts once both exist; setting A at or after B clears B.
 - `theme`: `'light' | 'dark' | 'system'`; `variant="overlay"` for a bar on top of / below a black video area.
 - Labels default to Japanese; pass `labels={EN_LABELS}` or any partial override.
 - The stylesheet only affects elements inside `.ab-repeat`. Customize with the `--ab-*` CSS variables.

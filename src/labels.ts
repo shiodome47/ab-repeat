@@ -8,7 +8,11 @@ export interface ABRepeatLabels {
   setB: string
   /** B ボタン（B があるとき）のヒント */
   clearB: string
-  /** B ボタン（A も B も無いとき・押せない）のヒント */
+  /**
+   * B ボタン（A も B も無いとき）のヒント。
+   * 0.2.0 から B を先に置けるので、このときも setB を出す（needA は使わない。前の版との互換のために残す）
+   * @deprecated
+   */
   needA: string
   /** A−・B− のヒント */
   earlier: (point: 'A' | 'B', step: number) => string
@@ -30,7 +34,7 @@ export const JA_LABELS: ABRepeatLabels = {
   earlier: (point, step) => `${point} を ${step}秒前に`,
   later: (point, step) => `${point} を ${step}秒後に`,
   clear: 'A-Bリピートを解除',
-  hint: 'A → B でリピート区間を設定',
+  hint: 'A・B（どちらが先でも）でリピート区間を設定',
 }
 
 /** 英語 */
@@ -43,5 +47,5 @@ export const EN_LABELS: ABRepeatLabels = {
   earlier: (point, step) => `Move ${point} ${step}s earlier`,
   later: (point, step) => `Move ${point} ${step}s later`,
   clear: 'Clear A-B repeat',
-  hint: 'Set A → B to repeat a section',
+  hint: 'Set A and B (either first) to repeat a section',
 }
