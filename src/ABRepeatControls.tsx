@@ -12,7 +12,7 @@ export interface ABRepeatControlsProps {
   b: number | null
   /** A ボタン（ふつうは toggleA: 無ければ置く・あれば A・B とも外す） */
   onToggleA: () => void
-  /** B ボタン（ふつうは toggleB: 無ければ置く・あれば B だけ外す） */
+  /** B ボタン（ふつうは toggleB: 無ければ置く（A より先でもよい）・あれば B だけ外す） */
   onToggleB: () => void
   /** A を delta 秒動かす（A−・A＋） */
   onAdjustA: (delta: number) => void
@@ -54,8 +54,9 @@ function ClearIcon() {
 /**
  * A-B リピートの操作の列。
  *
- * - A・B が無いとき: [A] [B] と説明（B は押せない）
+ * - A・B が無いとき: [A] [B] と説明（どちらから押してもよい。0.2.0 から B を先に置ける）
  * - A か B があるとき: [A: 0:03] → [B: 0:04] [A−][A＋] [B−][B＋] (extra) [×]
+ *   片方だけのとき、もう片方のボタンは「押すと置ける」の色（data-state="ready"）
  *   無い方の微調整ボタンは出さない（スマホの横幅を空けるため）
  *
  * A・B は使う側で持つ（この部品は表示とボタンだけ）。決まりは toggleA・toggleB・adjustA・adjustB（core）を使うとよい。
@@ -79,7 +80,6 @@ export function ABRepeatControls({
   const labels = { ...JA_LABELS, ...labelsProp }
   const looping = a !== null && b !== null
   const editing = a !== null || b !== null
-  const bDisabled = a === null && b === null
 
   return (
     <div
@@ -92,7 +92,7 @@ export function ABRepeatControls({
         onClick={onToggleA}
         title={a !== null ? labels.clearA : labels.setA}
         className="ab-repeat__toggle ab-repeat__toggle--a"
-        data-state={a !== null ? 'set' : 'unset'}
+        data-state={a !== null ? 'set' : b !== null ? 'ready' : 'unset'}
       >
         A{a !== null ? `: ${formatTime(a)}` : ''}
       </button>
@@ -106,8 +106,7 @@ export function ABRepeatControls({
       <button
         type="button"
         onClick={onToggleB}
-        disabled={bDisabled}
-        title={b !== null ? labels.clearB : a === null ? labels.needA : labels.setB}
+        title={b !== null ? labels.clearB : labels.setB}
         className="ab-repeat__toggle ab-repeat__toggle--b"
         data-state={b !== null ? 'set' : a !== null ? 'ready' : 'unset'}
       >

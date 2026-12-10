@@ -33,12 +33,15 @@ export function setRange(range: ABRange, a: number, b: number): ABRange {
   return b > a ? { a, b } : range
 }
 
-/** A を t に置く。B が新しい A 以下になるなら、B は外す */
+/**
+ * A を t に置く。B が新しい A 以下になるなら、B は外す
+ * （B を先に置いたあと、B より後ろで A を押したとき。B を外すので、くり返しの幅が 0 や逆向きにならない）
+ */
 export function setA(range: ABRange, t: number): ABRange {
   return { a: t, b: range.b !== null && range.b <= t ? null : range.b }
 }
 
-/** A ボタン: A が無ければ t に置く。あれば A・B とも外す */
+/** A ボタン: A が無ければ t に置く（B を先に置いていれば、B より前のときだけ B を残す）。あれば A・B とも外す */
 export function toggleA(range: ABRange, t: number): ABRange {
   return range.a !== null ? { a: null, b: null } : setA(range, t)
 }
@@ -46,11 +49,15 @@ export function toggleA(range: ABRange, t: number): ABRange {
 /**
  * B ボタン: B があれば B だけ外す。A だけなら t に置く
  * （t が A より前なら A の MIN_GAP 秒後。duration は動画の長さ。分からなければ 0）。
- * A も B も無いときは何もしない
+ * A も B も無いときは、B を先に t に置く（0.2.0 から。あとで A を B より前に置けば、くり返しが始まる。
+ * 0 秒ちょうどだと A を置く場所が無いので、MIN_GAP 秒より前には置かない）
  */
 export function toggleB(range: ABRange, t: number, duration: number): ABRange {
   if (range.b !== null) return { a: range.a, b: null }
-  if (range.a === null) return range
+  if (range.a === null) {
+    const end = duration || Number.POSITIVE_INFINITY
+    return { a: null, b: Math.min(Math.max(t, MIN_GAP), end) }
+  }
   const b = t > range.a ? t : Math.min(range.a + MIN_GAP, duration || Number.POSITIVE_INFINITY)
   return { a: range.a, b }
 }

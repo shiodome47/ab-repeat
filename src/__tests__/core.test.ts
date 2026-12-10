@@ -39,9 +39,35 @@ describe('B ボタン（toggleB）', () => {
   it('B があれば B だけ外す', () => {
     expect(toggleB({ a: 3, b: 8 }, 5, 60)).toEqual({ a: 3, b: null })
   })
-  it('A も B も無ければ何もしない（同じものを返す）', () => {
-    const r = { a: null, b: null }
-    expect(toggleB(r, 5, 60)).toBe(r)
+  it('A も B も無ければ、B を先に置く（くり返しはまだ始まらない）', () => {
+    const r = toggleB(EMPTY_RANGE, 5, 60)
+    expect(r).toEqual({ a: null, b: 5 })
+    expect(isLooping(r)).toBe(false)
+  })
+  it('B を先に置くとき: 0 秒ちょうどなら A を置ける幅（0.1 秒）を空ける・動画の終わりは越えない', () => {
+    expect(toggleB(EMPTY_RANGE, 0, 60)).toEqual({ a: null, b: 0.1 })
+    expect(toggleB(EMPTY_RANGE, 61, 60)).toEqual({ a: null, b: 60 })
+    expect(toggleB(EMPTY_RANGE, 61, 0)).toEqual({ a: null, b: 61 })
+  })
+})
+
+describe('B を先に置いてから A を置く', () => {
+  it('B より前で A を押すと、くり返しが始まる', () => {
+    const b = toggleB(EMPTY_RANGE, 8, 60)
+    const ab = toggleA(b, 3)
+    expect(ab).toEqual({ a: 3, b: 8 })
+    expect(isLooping(ab)).toBe(true)
+  })
+  it('B より後ろ（または同じ位置）で A を押すと、B を外して A だけにする（逆向きの区間を作らない）', () => {
+    const b = toggleB(EMPTY_RANGE, 8, 60)
+    expect(toggleA(b, 9)).toEqual({ a: 9, b: null })
+    expect(toggleA(b, 8)).toEqual({ a: 8, b: null })
+  })
+  it('B だけのとき: B ボタンで B を外す・B の微調整は 0 より前へ行かない・A の微調整は何もしない', () => {
+    const b = { a: null, b: 0.3 }
+    expect(toggleB(b, 5, 60)).toEqual(EMPTY_RANGE)
+    expect(adjustB(b, -0.5, 60)).toEqual({ a: null, b: 0 })
+    expect(adjustA(b, 0.5, 60)).toBe(b)
   })
 })
 
