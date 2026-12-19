@@ -29,3 +29,10 @@ export type { ABRepeatControlsProps, ABRepeatTheme } from './ABRepeatControls'
 
 export { EN_LABELS, JA_LABELS } from './labels'
 export type { ABRepeatLabels } from './labels'
+
+// 休みを入れたくり返し（リプロダクションの練習。0.3.0 から）
+export { MAX_PLAYS, MAX_RESTS, NO_REST, REST_IDLE, clampRestCycle, createRestController, restRemaining, restSeconds, useRestCountdown } from './rest'
+export type { RestController, RestControllerOptions, RestCycle, RestState } from './rest'
+
+export { EN_REST_LABELS, JA_REST_LABELS, RestCurtain, RestCycleControl } from './RestControls'
+export type { RestCurtainProps, RestCycleControlProps, RestLabels } from './RestControls'
