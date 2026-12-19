@@ -3,9 +3,14 @@ import {
   ABRepeatControls,
   EMPTY_RANGE,
   EN_LABELS,
+  EN_REST_LABELS,
+  REST_IDLE,
+  RestCurtain,
+  RestCycleControl,
   adjustA,
   adjustB,
   createPolledABLoop,
+  createRestController,
   formatTime,
   isLooping,
   toggleA,
@@ -14,6 +19,8 @@ import {
   type ABRange,
   type ABRepeatLabels,
   type ABRepeatTheme,
+  type RestCycle,
+  type RestState,
 } from '@shiodome47/ab-repeat'
 import { loadYouTubeApi, youTubeId, type YTPlayer } from './youtube'
 
@@ -29,6 +36,7 @@ const TEXT = {
     lead: '動画の区間（A〜B）をくり返し再生する React の部品。',
     how: '再生しながら A を押し、続けて B を押すと、A〜B をくり返します。A−・A＋・B−・B＋ で 0.5 秒ずつ動かせます。× で解除。',
     video: 'ふつうの動画（<video>）',
+    rest: '右の欄で「5回 → 2回ぶん休む」のように決めると、5 回くり返したあと、区間 2 回ぶんのあいだ動画を隠して止めます。そのあいだに、手本を思い出してやってみます（リプロダクション）。',
     youtube: 'YouTube の埋め込み',
     loops: (n: number) => `${n} 回くり返しました`,
     now: '今',
@@ -45,6 +53,7 @@ const TEXT = {
     lead: 'A React part that repeats a section (A to B) of a video.',
     how: 'While playing, press A and then B to repeat A to B. A− / A+ / B− / B+ move a point by 0.5 s. × clears it.',
     video: 'Plain video (<video>)',
+    rest: 'Pick e.g. “5× → pause 2×”: after 5 plays, the video hides and stops for two section lengths so you can recall it and try it yourself.',
     youtube: 'YouTube embed',
     loops: (n: number) => `Repeated ${n} time${n === 1 ? '' : 's'}`,
     now: 'Now',
@@ -181,7 +190,17 @@ function Status({ loops, time, lang }: { loops: number; time: number; lang: Lang
   )
 }
 
-function Bar({ range, handlers, bar }: { range: ABRange; handlers: ReturnType<typeof useABRange>['handlers']; bar: BarOptions }) {
+function Bar({
+  range,
+  handlers,
+  bar,
+  extra,
+}: {
+  range: ABRange
+  handlers: ReturnType<typeof useABRange>['handlers']
+  bar: BarOptions
+  extra?: React.ReactNode
+}) {
   return (
     <div className={bar.overlay ? 'demo__bar demo__bar--overlay' : 'demo__bar'}>
       <ABRepeatControls
@@ -191,6 +210,7 @@ function Bar({ range, handlers, bar }: { range: ABRange; handlers: ReturnType<ty
         variant={bar.overlay ? 'overlay' : 'normal'}
         theme={bar.theme}
         labels={bar.labels}
+        extra={extra}
       />
     </div>
   )
@@ -204,8 +224,31 @@ function PlainVideoDemo({ bar, lang }: { bar: BarOptions; lang: Lang }) {
     () => videoRef.current?.currentTime ?? 0,
     () => videoRef.current?.duration || 0,
   )
+  // 休みを入れたくり返し: ◯回くり返したら、区間の◯回ぶん止めて（動画は幕で隠す）、また A から
+  const [cycle, setCycle] = useState<RestCycle>({ plays: 3, rests: 1 })
+  const cycleRef = useRef(cycle)
+  cycleRef.current = cycle
+  const [restState, setRestState] = useState<RestState>(REST_IDLE)
+  const rest = useRef(
+    createRestController({
+      getCycle: () => cycleRef.current,
+      getRange: () => rangeRef.current,
+      getRate: () => videoRef.current?.playbackRate ?? 1,
+      pause: () => videoRef.current?.pause(),
+      resume: () => void videoRef.current?.play(),
+      onChange: setRestState,
+    }),
+  ).current
+  // A・B を変えた・外したら、休みも数え直す
+  useEffect(() => rest.cancel(), [rest, range.a, range.b])
+
   // B まで来たら A に戻す。ふつうに再生して B に届いたら 1 回と数える
-  useVideoABLoop(videoRef, range, { onLoop: () => setLoops((n) => n + 1) })
+  useVideoABLoop(videoRef, range, {
+    onLoop: () => {
+      setLoops((n) => n + 1)
+      rest.onLoop()
+    },
+  })
 
   // B が動画の終わりのとき: 終わったら A に戻して続ける（終わったあとどうするかは使う側で決める）
   const onEnded = () => {
@@ -214,7 +257,8 @@ function PlainVideoDemo({ bar, lang }: { bar: BarOptions; lang: Lang }) {
     if (!v || !isLooping(r)) return
     v.currentTime = r.a
     setLoops((n) => n + 1)
-    void v.play()
+    // 休みに入ったら、始めない（休みが終わると resume が始める）
+    if (!rest.onLoop()) void v.play()
   }
 
   return (
@@ -230,9 +274,17 @@ function PlainVideoDemo({ bar, lang }: { bar: BarOptions; lang: Lang }) {
           preload="metadata"
           onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
           onEnded={onEnded}
+          onPlay={() => rest.onPlay()}
         />
+        <RestCurtain state={restState} onSkip={rest.skip} labels={lang === 'en' ? EN_REST_LABELS : undefined} />
       </div>
-      <Bar range={range} handlers={handlers} bar={bar} />
+      <Bar
+        range={range}
+        handlers={handlers}
+        bar={bar}
+        extra={<RestCycleControl value={cycle} onChange={setCycle} labels={lang === 'en' ? EN_REST_LABELS : undefined} />}
+      />
+      <p className="demo__muted">{TEXT[lang].rest}</p>
       <Status loops={loops} time={time} lang={lang} />
     </>
   )

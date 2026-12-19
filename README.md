@@ -20,6 +20,8 @@
   B は必ず A より 0.1 秒以上後ろ。0 より前・動画の終わりより後ろへは行かない
 - **A・B はどちらから置いてもよい**（0.2.0 から）: 先に B（終わり）を置いて、少し戻ってから A（始まり）を置ける。
   くり返しは A・B の両方がそろってから始まる。B より後ろで A を押したときは、B を外して A だけにする（逆向きの区間は作らない）
+- **休みを入れたくり返し**（0.3.0 から。`createRestController`）: 5 回くり返したら、区間 2 回ぶん止めて、また A から。
+  止まっているあいだに、手本を思い出してやってみる（リプロダクション）。回数を決める欄（`<RestCycleControl>`）と、動画を隠す幕（`<RestCurtain>`）
 - 明るい・暗い表示、動画の上（黒い帯の上）に置く表示
 - 文言は日本語が既定。英語（`EN_LABELS`）や、自分の言葉に差し替えられる
 
@@ -96,6 +98,47 @@ const id = setInterval(() => {
 動画が終わった（`ended`）あとに、A に戻して続けるか、次の動画へ進むかは使う側で決めます。
 見本のページ（[`examples/web/src/App.tsx`](examples/web/src/App.tsx)）では、A に戻して続けています。
 
+## 休みを入れたくり返し（リプロダクションの練習。0.3.0 から）
+
+区間を 5 回くり返したら、区間 2 回ぶんのあいだ止めて、また A から始める、という進み方。
+止まっているあいだに、手本を思い出して自分でやってみる（英語なら声に出す。手話なら表す）。
+
+部品がするのは、数える・待つ・知らせる、だけ。動画を止める・始めるのは使う側（`pause`・`resume` を渡す）。
+
+```tsx
+import { REST_IDLE, RestCurtain, RestCycleControl, createRestController, useVideoABLoop, type RestCycle } from '@shiodome47/ab-repeat'
+
+const [cycle, setCycle] = useState<RestCycle>({ plays: 5, rests: 2 }) // rests: 0 なら、ふつうの A-B リピート
+const [restState, setRestState] = useState(REST_IDLE)
+const rest = useRef(
+  createRestController({
+    getCycle: () => cycleRef.current,
+    getRange: () => rangeRef.current,
+    getRate: () => videoRef.current?.playbackRate ?? 1, // 遅く再生しているときは、休みも長くする
+    pause: () => videoRef.current?.pause(),
+    resume: () => void videoRef.current?.play(),
+    onChange: setRestState,
+  }),
+).current
+
+useVideoABLoop(videoRef, range, { onLoop: () => rest.onLoop() }) // 1 回くり返すたびに知らせる
+useEffect(() => rest.cancel(), [rest, range.a, range.b])          // A・B を変えた・外したら、やめる
+
+<div style={{ position: 'relative' }}>
+  <video ref={videoRef} onPlay={() => rest.onPlay()} … />
+  <RestCurtain state={restState} onSkip={rest.skip} />   {/* 休みのあいだ、動画を隠す。押すと「すぐ再生」 */}
+</div>
+<ABRepeatControls … extra={<RestCycleControl value={cycle} onChange={setCycle} />} />
+```
+
+- `onLoop()`: 1 回くり返したとき。休みに入ったら `true`（B が動画の終わりのときは、`true` なら自分では再生を始めない）
+- `onPlay()`: 動画が再生を始めたとき。休みの途中で利用者が再生したら、休みをやめる
+- `skip()`: 休みを切り上げてすぐ再生／`cancel()`: やめる（動画は始めない。数えた回数も 0 に戻す）
+- 休みの長さは `restSeconds(range, cycle, rate)`（区間の長さ × `rests` ÷ 再生の速さ）。残りの秒は `useRestCountdown(state)`
+- 回数は `plays` 1〜10・`rests` 0〜5（`clampRestCycle` でそろえる）。決まりの保存は使う側
+- 幕を使わず、`restState.resting` を見て自分で隠してもよい。YouTube は `pause: () => player.pauseVideo()`・`resume: () => player.playVideo()`
+- 文言は日本語が既定（`JA_REST_LABELS`）。英語は `EN_REST_LABELS`。幕の色は `--ab-rest-curtain-bg`・`--ab-rest-curtain-text`・`--ab-rest-curtain-bar`
+
 ## `<ABRepeatControls>` の props
 
 | 名前 | 型 | 説明 |
@@ -138,6 +181,8 @@ const id = setInterval(() => {
 
 ## 変更の記録
 
+- 0.3.0: 休みを入れたくり返し（リプロダクションの練習）を足した。◯回くり返したら、区間の◯回ぶん止めて、また A から
+  （`createRestController`・`<RestCycleControl>`・`<RestCurtain>`・`restSeconds`・`useRestCountdown`）。今までの使い方は変わらない
 - 0.2.0: B を先に置けるようにした（A も B も無いときに B ボタンが押せる。`toggleB` は A が無ければ B だけを置く）。
   A・B が無いときの説明を「A・B（どちらが先でも）でリピート区間を設定」にした。文言の `needA` は使わなくなった（型には残す）
 - 0.1.0: はじめての公開
