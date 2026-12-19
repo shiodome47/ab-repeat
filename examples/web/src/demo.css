@@ -117,6 +117,8 @@ body {
 }
 
 .demo__player {
+  /* 休みの幕（<RestCurtain>）を、この中に重ねるため */
+  position: relative;
   width: 100%;
   background: #000;
   border-radius: 0.5rem 0.5rem 0 0;
